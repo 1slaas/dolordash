@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Análisis Gráfico — Dolor | Genomma Mar 2026</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;background:#f0f2f5;padding:20px 24px}
+.header{text-align:center;margin-bottom:14px}
+.header h1{font-size:21px;color:#1a1a2e;font-weight:700}
+.header p{font-size:12px;color:#666;margin-top:4px}
+.badges{display:flex;gap:8px;justify-content:center;margin-top:6px;flex-wrap:wrap}
+.badge{display:inline-block;font-size:11px;padding:3px 10px;border-radius:12px;font-weight:600}
+.b-red{background:#fce4ec;color:#c62828}
+.b-blue{background:#e3f2fd;color:#1565c0}
+.b-green{background:#e8f5e9;color:#2e7d32}
+
+.filter-bar{background:#fff;border-radius:12px;padding:10px 16px;box-shadow:0 2px 8px rgba(0,0,0,.07);max-width:1300px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filter-group{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.filter-label{font-size:10px;color:#aaa;font-weight:700;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+.sep{width:1px;height:26px;background:#eee;margin:0 2px}
+.pill{padding:5px 13px;border:1.5px solid #ddd;border-radius:20px;background:#fff;color:#555;font-size:12px;font-weight:500;cursor:pointer;transition:all .15s;white-space:nowrap}
+.pill:hover{border-color:#c62828;color:#c62828}
+.pill.a-cat{background:#1a1a2e;border-color:#1a1a2e;color:#fff}
+.pill.a-period{background:#1565c0;border-color:#1565c0;color:#fff}
+.pill.a-metric{background:#2e7d32;border-color:#2e7d32;color:#fff}
+
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:1300px;margin:0 auto 14px}
+.full{grid-column:1/-1}
+.card{background:#fff;border-radius:10px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.card-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;gap:8px}
+.card-head h2{font-size:12px;color:#555;font-weight:700;text-transform:uppercase;letter-spacing:.4px;line-height:1.4}
+.card-note{font-size:10px;color:#aaa;margin-top:-6px;margin-bottom:10px;font-style:italic}
+.lbl-btn{flex-shrink:0;padding:4px 11px;border:1.5px solid #1565c0;border-radius:12px;background:#fff;color:#1565c0;font-size:10px;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap}
+.lbl-btn:hover,.lbl-btn.on{background:#1565c0;color:#fff}
+.pill.a-canal{background:#6a1b9a;border-color:#6a1b9a;color:#fff}
+.canal-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#f8fafc;color:#94a3b8;font-size:13px;font-style:italic;border-radius:8px;text-align:center;padding:20px}
+.hidden{display:none!important}
+
+/* ── KPI SUMMARY ── */
+.kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;max-width:1300px;margin:0 auto 14px}
+.kpi-card{background:#fff;border-radius:12px;padding:18px 22px;box-shadow:0 1px 6px rgba(0,0,0,.07);border-left:4px solid #1565c0}
+.kpi-card.green{border-left-color:#16a34a}
+.kpi-card.orange{border-left-color:#ea580c}
+.kpi-card.red{border-left-color:#dc2626}
+.kpi-lbl{font-size:11px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px;line-height:1.4}
+.kpi-val{font-size:28px;font-weight:800;color:#1e293b;line-height:1;margin:4px 0}
+.kpi-val span{font-size:16px;font-weight:600;color:#64748b}
+.kpi-mini-grid{display:flex;gap:18px;margin-top:8px;flex-wrap:wrap}
+.kpi-mini-lbl{font-size:9px;color:#94a3b8;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.kpi-mini-val{font-size:12px;font-weight:700;color:#1e293b;margin-top:2px}
+.k-pos{color:#16a34a;font-weight:700}.k-neg{color:#dc2626;font-weight:700}
+
+.footer{text-align:center;font-size:11px;color:#aaa;max-width:1300px;margin:0 auto;padding-top:4px}
+</style>
+</head>
+<body>
+<script src="dolor_data_inline.js"></script>
+
+<div class="header">
+  <h1>Análisis Gráfico — Categorías Dolor</h1>
+  <p>Canal: Todos los Canales &nbsp;|&nbsp; Género: OTC &nbsp;|&nbsp; Fuente: CONSULTA GENOMMA CANAL DATA</p>
+  <div class="badges">
+    <span class="badge b-red">Marzo 2026</span>
+    <span class="badge b-blue" id="badgePeriod">MAT</span>
+    <span class="badge b-green" id="badgeMetric">Pesos</span>
+    <span class="badge b-blue" id="badgeGroup">Total Dolor</span>
+    <span class="badge" style="background:#f3e5f5;color:#6a1b9a" id="badgeCanal">Todos los canales</span>
+  </div>
+</div>
+
+<!-- ══ FILTER BAR ══ -->
+<div class="filter-bar">
+  <div class="filter-group">
+    <span class="filter-label">Grupo</span>
+    <button class="pill a-cat" data-group="total">Total Dolor</button>
+    <button class="pill" data-group="analgesicos">Analgésicos</button>
+    <button class="pill" data-group="musculo">Dolor Musculoesquelético</button>
+    <button class="pill" data-group="topico">Dolor Tópico</button>
+    <button class="pill" data-group="articulaciones">Articulaciones</button>
+  </div>
+  <div class="sep"></div>
+  <div class="filter-group">
+    <span class="filter-label">Período</span>
+    <button class="pill a-period" data-period="MAT">MAT</button>
+    <button class="pill" data-period="YTD">YTD</button>
+    <button class="pill" data-period="L3M">L3M</button>
+    <button class="pill" data-period="LM">LM</button>
+  </div>
+  <div class="sep"></div>
+  <div class="filter-group">
+    <span class="filter-label">Métrica</span>
+    <button class="pill a-metric" data-metric="p">Pesos</button>
+    <button class="pill" data-metric="u">Unidades</button>
+  </div>
+  <div class="sep"></div>
+  <div class="filter-group" id="canalFilterGroup">
+    <span class="filter-label">Canal</span>
+    <!-- populated by JS -->
+  </div>
+</div>
+
+<!-- ══ KPI SUMMARY ══ -->
+<div class="kpi-row" id="kpiSummary"></div>
+
+<!-- ══ CHARTS ══ -->
+<div class="grid">
+
+  <!-- 1. Evolución Mensual — Valor -->
+  <div class="card full">
+    <div class="card-head">
+      <h2 id="t1">Evolución Mensual — Top Marcas (Valor $)</h2>
+      <button class="lbl-btn" data-chart="evo1" onclick="toggleLabels('evo1')">Ver etiquetas</button>
+    </div>
+    <p class="card-note" id="n1"></p>
+    <div style="position:relative;height:330px">
+      <canvas id="evo1"></canvas>
+      <div class="canal-msg hidden" id="evo1Msg">Evolución mensual disponible solo con el filtro <strong>Todos los canales</strong></div>
+    </div>
+  </div>
+
+  <!-- 2. Evolución Mensual — Share % -->
+  <div class="card full">
+    <div class="card-head">
+      <h2 id="t2">Evolución Mensual — Share % por Marca</h2>
+      <button class="lbl-btn" data-chart="evo2" onclick="toggleLabels('evo2')">Ver etiquetas</button>
+    </div>
+    <p class="card-note" id="n2"></p>
+    <div style="position:relative;height:330px">
+      <canvas id="evo2"></canvas>
+      <div class="canal-msg hidden" id="evo2Msg">Evolución mensual disponible solo con el filtro <strong>Todos los canales</strong></div>
+    </div>
+  </div>
+
+  <!-- 3a. Share por Corporación -->
+  <div class="card">
+    <div class="card-head">
+      <h2 id="t3">Share por Corporación</h2>
+      <button class="lbl-btn" data-chart="corp" onclick="toggleLabels('corp')">Ver etiquetas</button>
+    </div>
+    <div style="position:relative;height:310px"><canvas id="corp"></canvas></div>
+  </div>
+
+  <!-- 3b. Share por Canal / Mercado -->
+  <div class="card">
+    <div class="card-head">
+      <h2 id="t4">Share por Canal / Mercado</h2>
+      <button class="lbl-btn" data-chart="canal" onclick="toggleLabels('canal')">Ver etiquetas</button>
+    </div>
+    <div style="position:relative;height:310px"><canvas id="canal"></canvas></div>
+  </div>
+
+  <!-- 4. Share por Marca (pie) -->
+  <div class="card full">
+    <div class="card-head">
+      <h2 id="t5">Share por Marca</h2>
+      <button class="lbl-btn" data-chart="marca" onclick="toggleLabels('marca')">Ver etiquetas</button>
+    </div>
+    <div style="position:relative;height:320px"><canvas id="marca"></canvas></div>
+  </div>
+
+  <!-- 5. Share por Canal × Marca (stacked) -->
+  <div class="card full">
+    <div class="card-head">
+      <h2 id="t6">Share por Canal × Marca (Barras Apiladas)</h2>
+      <button class="lbl-btn" data-chart="stacked" onclick="toggleLabels('stacked')">Ver etiquetas</button>
+    </div>
+    <p class="card-note" id="n6">Top 12 marcas por valor de período seleccionado. Etiquetas muestran valor por canal.</p>
+    <div style="position:relative;height:390px"><canvas id="stacked"></canvas></div>
+  </div>
+
+</div>
+
+<div class="footer">Fuente: CONSULTA GENOMMA CANAL DATA MAR 2026 &nbsp;|&nbsp; Elaborado por Genomma Lab · Inteligencia de Mercado</div>
+
+<script>
+// ─── PLUGIN ───────────────────────────────────────────
+Chart.register(ChartDataLabels);
+
+// ─── CONSTANTS ────────────────────────────────────────
+const TARGET_BRANDS_MAP = {
+  'M01A1 ANTIRREUM NO ESTER SOLOS': ['ALLIVIAX'],
+  'M01A2 ANTIRREUM NO ESTER COMB':  ['ALLI-TRIPLE'],
+  'M02A0 ANTIRREUMATICOS TOPICOS':  ['ULTRA BENGUE','BALSAMO BENGU.PLUS','X-RAY','BENGUE PM'],
+  'M05X0 TODOS LOS DEM MIORRELAJA': ['X-RAY','X-RAY SIST OSEO','FORTICE'],
+  'N02C9 TODAS OTRAS PREPARACIONE': ['BIO-ELECTRO']
+};
+const TARGET_CATS = Object.keys(TARGET_BRANDS_MAP);
+const GROUP_DEFS = {
+  'total':          {label:'Total Dolor',             cats:[...TARGET_CATS]},
+  'analgesicos':    {label:'Analgésicos',              cats:['N02C9 TODAS OTRAS PREPARACIONE']},
+  'musculo':        {label:'Dolor Musculoesquelético', cats:['M01A1 ANTIRREUM NO ESTER SOLOS','M01A2 ANTIRREUM NO ESTER COMB']},
+  'topico':         {label:'Dolor Tópico',             cats:['M02A0 ANTIRREUMATICOS TOPICOS']},
+  'articulaciones': {label:'Articulaciones',           cats:['M05X0 TODOS LOS DEM MIORRELAJA']}
+};
+const CANAL_COLORS = {
+  'Autoservicios':'#1565c0','Cadenas Nacionales':'#c62828','Cadenas Reg. y Locales':'#e65100',
+  'Farmacias Independientes':'#2e7d32','Abarrotes':'#6a1b9a','SubDistribuidores':'#0097a7',
+  'Hospitales':'#00796b','Otros':'#795548'
+};
+const BRAND_PAL = ['#1565c0','#2e7d32','#6a1b9a','#00695c','#f57f17','#37474f',
+                   '#4527a0','#ad1457','#558b2f','#0277bd','#4e342e','#283593','#00838f','#c62828'];
+const TGT_CLR = '#e65100';
+const CORP_MAP = {
+  'ALLIVIAX':'Genomma Lab','ALLI-TRIPLE':'Genomma Lab','ULTRA BENGUE':'Genomma Lab',
+  'BALSAMO BENGU.PLUS':'Genomma Lab','X-RAY':'Genomma Lab','X-RAY SIST OSEO':'Genomma Lab',
+  'BENGUE PM':'Genomma Lab','FORTICE':'Genomma Lab','BIO-ELECTRO':'Genomma Lab',
+  'FLANAX':'Bayer','MEJORAL MG':'Bayer',
+  'VOLTAREN':'Haleon','EXCEDRIN':'Haleon','EXCEDRIN ES':'Haleon','ADVIL 12HRS':'Haleon',
+  'ICY HOT':'Reckitt',
+  'DOLO-NEUROBION':'Merck',
+  'ARIADNE':'Medix','ANALGEN':'Medix','ANALGEN FORTE':'Medix'
+};
+const CORP_COLORS = {
+  'Genomma Lab':'#e65100','Bayer':'#003087','Haleon':'#007a6e','Reckitt':'#d22730',
+  'Merck':'#009999','Medix':'#795548','Genéricos':'#9e9e9e','Otros':'#bdbdbd'
+};
+const MONTHS12 = ['Abr 25','May 25','Jun 25','Jul 25','Ago 25','Sep 25',
+                  'Oct 25','Nov 25','Dic 25','Ene 26','Feb 26','Mar 26'];
+const PERIOD_CUR = 'Mar 2026';
+
+// ─── STATE ────────────────────────────────────────────
+let activeGroup  = 'total';
+let activePeriod = 'MAT';
+let activeMetric = 'p';
+let activeCanal  = '_all';
+const _cache = {};
+const _charts = {};
+const _labelsOn = {};
+
+// ─── DATA ─────────────────────────────────────────────
+function combineCategories(catKeys) {
+  const z8 = () => ({mat25:0,mat26:0,ytd25:0,ytd26:0,mqt25:0,mqt26:0,lm25:0,lm26:0});
+  const allTargets = new Set();
+  catKeys.forEach(cat => (TARGET_BRANDS_MAP[cat]||[]).forEach(t => allTargets.add(t)));
+  const brandMap = {}, byCanalMap = {}, canalMap = {};
+
+  for (const cat of catKeys) {
+    const d = DATA[cat]; if (!d) continue;
+    for (const b of d.brands) {
+      if (!brandMap[b.name]) brandMap[b.name]={name:b.name,isTarget:allTargets.has(b.name),
+        p:{...z8(),mth:new Array(24).fill(0)},u:{...z8(),mth:new Array(24).fill(0)}};
+      const bm = brandMap[b.name];
+      for (const k of Object.keys(z8())) { bm.p[k]+=b.p[k]||0; bm.u[k]+=b.u[k]||0; }
+      (b.p.mth||[]).forEach((v,i)=>{ bm.p.mth[i]=(bm.p.mth[i]||0)+v; });
+      (b.u.mth||[]).forEach((v,i)=>{ bm.u.mth[i]=(bm.u.mth[i]||0)+v; });
+    }
+    for (const [cn,ct] of Object.entries(d.canals||{})) {
+      if (!canalMap[cn]) canalMap[cn]={p:z8(),u:z8()};
+      for (const k of Object.keys(z8())) { canalMap[cn].p[k]+=ct.p[k]||0; canalMap[cn].u[k]+=ct.u[k]||0; }
+    }
+    for (const [cn,brands] of Object.entries(d.byCanal||{})) {
+      if (!byCanalMap[cn]) byCanalMap[cn]={};
+      for (const b of brands) {
+        if (!byCanalMap[cn][b.name]) byCanalMap[cn][b.name]={name:b.name,isTarget:allTargets.has(b.name),p:z8(),u:z8()};
+        for (const k of Object.keys(z8())) { byCanalMap[cn][b.name].p[k]+=b.p[k]||0; byCanalMap[cn][b.name].u[k]+=b.u[k]||0; }
+      }
+    }
+  }
+  const grandP = z8(), grandU = z8();
+  for (const ct of Object.values(canalMap)) for (const k of Object.keys(grandP)) { grandP[k]+=ct.p[k]; grandU[k]+=ct.u[k]; }
+  const brands = Object.values(brandMap).sort((a,b)=>b.p.mat26-a.p.mat26);
+  const byCanal = {};
+  for (const [cn,bmap] of Object.entries(byCanalMap)) byCanal[cn]=Object.values(bmap).sort((a,b)=>b.p.mat26-a.p.mat26);
+  return {brands, canals:canalMap, byCanal, grandP, grandU};
+}
+function gd() {
+  if (!_cache[activeGroup]) _cache[activeGroup]=combineCategories(GROUP_DEFS[activeGroup].cats);
+  return _cache[activeGroup];
+}
+function getVals(o) {
+  return {MAT:{cur:o.mat26,prev:o.mat25},YTD:{cur:o.ytd26,prev:o.ytd25},
+          L3M:{cur:o.mqt26,prev:o.mqt25},LM:{cur:o.lm26,prev:o.lm25}}[activePeriod];
+}
+const fmt  = v => v>=1e9?(v/1e9).toFixed(2)+'B':v>=1e6?(v/1e6).toFixed(1)+'M':v>=1e3?(v/1e3).toFixed(0)+'K':v.toFixed(0);
+const fmtV = v => activeMetric==='p'
+  ? (v>=1e6?'$'+(v/1e6).toFixed(1)+'M':'$'+Math.round(v).toLocaleString('es-MX'))
+  : Math.round(v).toLocaleString('es-MX');
+function getCorp(name) {
+  if (CORP_MAP[name]) return CORP_MAP[name];
+  if (/G\.I |GI /.test(name)) return 'Genéricos';
+  return 'Otros';
+}
+const PL = () => ({MAT:`MAT ${PERIOD_CUR}`,YTD:`YTD ${PERIOD_CUR}`,L3M:`L3M ${PERIOD_CUR}`,LM:`LM ${PERIOD_CUR}`}[activePeriod]);
+
+// ─── CANAL HELPERS ────────────────────────────────────
+function getBrands() {
+  const d = gd();
+  if (activeCanal === '_all') return d.brands;
+  const cb = d.byCanal[activeCanal] || [];
+  return [...cb].sort((a,b) => getVals(b[activeMetric]).cur - getVals(a[activeMetric]).cur);
+}
+function getGrand() {
+  const d = gd();
+  if (activeCanal === '_all') return getVals(activeMetric==='p' ? d.grandP : d.grandU);
+  const ct = d.canals[activeCanal];
+  return ct ? getVals(ct[activeMetric]) : {cur:0, prev:0};
+}
+function renderCanalFilter() {
+  const d = gd();
+  const sorted = Object.entries(d.canals)
+    .filter(([,ct]) => getVals(ct[activeMetric]).cur > 0)
+    .sort((a,b) => getVals(b[1][activeMetric]).cur - getVals(a[1][activeMetric]).cur)
+    .map(([name]) => name);
+  const container = document.getElementById('canalFilterGroup');
+  container.innerHTML = '<span class="filter-label">Canal</span>';
+  ['_all', ...sorted].forEach(cn => {
+    const btn = document.createElement('button');
+    btn.className = 'pill' + (cn === activeCanal ? ' a-canal' : '');
+    btn.dataset.canal = cn;
+    btn.textContent = cn === '_all' ? 'Todos' : cn;
+    btn.addEventListener('click', () => {
+      container.querySelectorAll('[data-canal]').forEach(x => x.classList.remove('a-canal'));
+      btn.classList.add('a-canal');
+      activeCanal = cn;
+      renderAll();
+    });
+    container.appendChild(btn);
+  });
+}
+
+// ─── CHART FACTORY ────────────────────────────────────
+function mkChart(id, type, data, opts, dlOpts={}) {
+  if (_charts[id]) _charts[id].destroy();
+  _charts[id] = new Chart(document.getElementById(id).getContext('2d'), {
+    type, data,
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      ...opts,
+      plugins:{
+        ...opts.plugins,
+        datalabels:{display:false, ...dlOpts}
+      }
+    }
+  });
+  _labelsOn[id] = false;
+}
+
+function toggleLabels(key) {
+  _labelsOn[key] = !_labelsOn[key];
+  if (_charts[key]) {
+    if (!_charts[key].options.plugins.datalabels) _charts[key].options.plugins.datalabels = {};
+    _charts[key].options.plugins.datalabels.display = _labelsOn[key];
+    _charts[key].update('none');
+  }
+  document.querySelectorAll(`.lbl-btn[data-chart="${key}"]`).forEach(btn=>{
+    btn.textContent = _labelsOn[key] ? 'Ocultar etiquetas' : 'Ver etiquetas';
+    btn.classList.toggle('on', _labelsOn[key]);
+  });
+}
+
+// ─── 1. EVOLUCIÓN — VALOR ─────────────────────────────
+function renderEvo1() {
+  const hasCanalFilter = activeCanal !== '_all';
+  document.getElementById('evo1').classList.toggle('hidden', hasCanalFilter);
+  document.getElementById('evo1Msg').classList.toggle('hidden', !hasCanalFilter);
+  if (hasCanalFilter) { if (_charts['evo1']) { _charts['evo1'].destroy(); _charts['evo1']=null; } return; }
+  const d = gd();
+  const sorted = [...d.brands].sort((a,b)=>getVals(b[activeMetric]).cur - getVals(a[activeMetric]).cur);
+  const topNames = new Set(sorted.slice(0,10).map(b=>b.name));
+  d.brands.filter(b=>b.isTarget).forEach(b=>topNames.add(b.name));
+  const show = d.brands.filter(b=>topNames.has(b.name));
+  let ti=0; const tc=['#e65100','#c62828','#ad1457','#6a1b9a'];
+  const datasets = show.map((b,i)=>{
+    const t=b.isTarget, c=t?tc[ti++%tc.length]:BRAND_PAL[i%BRAND_PAL.length];
+    return {label:b.name, data:b[activeMetric].mth.slice(-12),
+            borderColor:c, backgroundColor:c+'20', borderWidth:t?2.5:1.5,
+            pointRadius:t?3:2, tension:0.3, fill:false};
+  });
+  document.getElementById('t1').textContent = `Evolución Mensual — Top Marcas · ${activeMetric==='p'?'Pesos MXN':'Unidades'} · ${GROUP_DEFS[activeGroup].label}`;
+  document.getElementById('n1').textContent = `Top 10 marcas por ${PL()} + marcas Genomma. ${show.length} marcas mostradas.`;
+  mkChart('evo1','line',{labels:MONTHS12,datasets},{
+    plugins:{
+      legend:{position:'top',labels:{font:{size:9},boxWidth:10,padding:5}},
+      tooltip:{mode:'index',intersect:false,callbacks:{label:c=>`${c.dataset.label}: ${fmtV(c.parsed.y)}`}}
+    },
+    scales:{
+      x:{grid:{color:'#f0f0f0'},ticks:{font:{size:10}}},
+      y:{grid:{color:'#f0f0f0'},ticks:{callback:v=>fmt(v),font:{size:10}}}
+    }
+  },{
+    color:'#444',font:{size:7.5},
+    formatter:v=>fmt(v),
+    anchor:'end',align:'top',clamp:true,
+    padding:1
+  });
+}
+
+// ─── 2. EVOLUCIÓN — SHARE % ───────────────────────────
+function renderEvo2() {
+  const hasCanalFilter = activeCanal !== '_all';
+  document.getElementById('evo2').classList.toggle('hidden', hasCanalFilter);
+  document.getElementById('evo2Msg').classList.toggle('hidden', !hasCanalFilter);
+  if (hasCanalFilter) { if (_charts['evo2']) { _charts['evo2'].destroy(); _charts['evo2']=null; } return; }
+  const d = gd();
+  const monthTotals = new Array(12).fill(0);
+  d.brands.forEach(b=>b[activeMetric].mth.slice(-12).forEach((v,i)=>{ monthTotals[i]+=v; }));
+  const sorted = [...d.brands].sort((a,b)=>getVals(b[activeMetric]).cur - getVals(a[activeMetric]).cur);
+  const topNames = new Set(sorted.slice(0,10).map(b=>b.name));
+  d.brands.filter(b=>b.isTarget).forEach(b=>topNames.add(b.name));
+  const show = d.brands.filter(b=>topNames.has(b.name));
+  let ti=0; const tc=['#e65100','#c62828','#ad1457','#6a1b9a'];
+  const datasets = show.map((b,i)=>{
+    const t=b.isTarget, c=t?tc[ti++%tc.length]:BRAND_PAL[i%BRAND_PAL.length];
+    const shareData = b[activeMetric].mth.slice(-12).map((v,i)=>monthTotals[i]>0?+(v/monthTotals[i]*100).toFixed(2):0);
+    return {label:b.name, data:shareData,
+            borderColor:c, backgroundColor:c+'20', borderWidth:t?2.5:1.5,
+            pointRadius:t?3:2, tension:0.3, fill:false};
+  });
+  document.getElementById('t2').textContent = `Evolución Mensual — Share % por Marca · ${GROUP_DEFS[activeGroup].label}`;
+  document.getElementById('n2').textContent = `Top 10 marcas por ${PL()} + marcas Genomma.`;
+  mkChart('evo2','line',{labels:MONTHS12,datasets},{
+    plugins:{
+      legend:{position:'top',labels:{font:{size:9},boxWidth:10,padding:5}},
+      tooltip:{mode:'index',intersect:false,callbacks:{label:c=>`${c.dataset.label}: ${c.parsed.y.toFixed(2)}%`}}
+    },
+    scales:{
+      x:{grid:{color:'#f0f0f0'},ticks:{font:{size:10}}},
+      y:{grid:{color:'#f0f0f0'},ticks:{callback:v=>v+'%',font:{size:10}}}
+    }
+  },{
+    color:'#444',font:{size:7.5},
+    formatter:v=>v.toFixed(1)+'%',
+    anchor:'end',align:'top',clamp:true,
+    padding:1
+  });
+}
+
+// ─── 3. SHARE POR CORPORACIÓN ─────────────────────────
+function renderCorp() {
+  const totals = {};
+  getBrands().forEach(b=>{ const c=getCorp(b.name); totals[c]=(totals[c]||0)+getVals(b[activeMetric]).cur; });
+  const total = Object.values(totals).reduce((s,v)=>s+v,0);
+  const sorted = Object.entries(totals).sort((a,b)=>b[1]-a[1]);
+  const labels = sorted.map(([c])=>c);
+  const values = sorted.map(([,v])=>+(v/total*100).toFixed(2));
+  const colors = labels.map(l=>CORP_COLORS[l]||'#9e9e9e');
+  document.getElementById('t3').textContent = `Share por Corporación — ${PL()} · ${GROUP_DEFS[activeGroup].label}`;
+  mkChart('corp','doughnut',{labels,datasets:[{data:values,backgroundColor:colors,hoverOffset:6,borderWidth:2,borderColor:'#fff'}]},{
+    plugins:{
+      legend:{position:'bottom',labels:{font:{size:10},boxWidth:10,padding:8}},
+      tooltip:{callbacks:{label:c=>`${c.label}: ${c.parsed.toFixed(2)}%  |  ${fmtV(sorted[c.dataIndex][1])}`}}
+    }
+  },{
+    color:'#fff',font:{size:10,weight:'bold'},
+    formatter:(v,ctx)=>{
+      const pct = ctx.chart.data.datasets[0].data[ctx.dataIndex];
+      return pct>=4?pct.toFixed(1)+'%':'';
+    },
+    anchor:'center',align:'center'
+  });
+}
+
+// ─── 4. SHARE POR CANAL ───────────────────────────────
+function renderCanal() {
+  if (activeCanal !== '_all') {
+    // Canal seleccionado → mostrar share por marca dentro del canal
+    const brands = getBrands().slice(0, 12);
+    const grand  = getGrand();
+    const labels = brands.map(b=>b.name);
+    const values = brands.map(b=>grand.cur>0?+(getVals(b[activeMetric]).cur/grand.cur*100).toFixed(2):0);
+    const colors = brands.map((b,i)=>b.isTarget?TGT_CLR:BRAND_PAL[i%BRAND_PAL.length]);
+    document.getElementById('t4').textContent = `Share por Marca en ${activeCanal} — ${PL()}`;
+    mkChart('canal','bar',{labels,datasets:[{label:'Share %',data:values,backgroundColor:colors,borderRadius:4,borderSkipped:false}]},{
+      indexAxis:'y',
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{label:c=>`${c.parsed.x.toFixed(2)}%  |  ${fmtV(getVals(brands[c.dataIndex][activeMetric]).cur)}`}}
+      },
+      scales:{x:{grid:{color:'#f0f0f0'},ticks:{callback:v=>v+'%',font:{size:10}},max:100},y:{ticks:{font:{size:10}}}}
+    },{
+      color:'#fff',font:{size:9,weight:'bold'},
+      formatter:(v,ctx)=>values[ctx.dataIndex]>=5?values[ctx.dataIndex].toFixed(1)+'%':'',
+      anchor:'end',align:'left',clamp:true
+    });
+    return;
+  }
+  // Sin filtro → share por canal / mercado
+  const canals = gd().canals||{};
+  let total=0;
+  const entries = Object.entries(canals).map(([n,ct])=>{
+    const v=getVals(ct[activeMetric]); total+=v.cur; return {n,cur:v.cur};
+  }).sort((a,b)=>b.cur-a.cur);
+  const labels = entries.map(e=>e.n);
+  const values = entries.map(e=>total>0?+(e.cur/total*100).toFixed(2):0);
+  const colors = labels.map(l=>CANAL_COLORS[l]||'#607d8b');
+  document.getElementById('t4').textContent = `Share por Canal / Mercado — ${PL()} · ${GROUP_DEFS[activeGroup].label}`;
+  mkChart('canal','bar',{labels,datasets:[{label:'Share %',data:values,backgroundColor:colors,borderRadius:4,borderSkipped:false}]},{
+    indexAxis:'y',
+    plugins:{
+      legend:{display:false},
+      tooltip:{callbacks:{label:c=>`${c.parsed.x.toFixed(2)}%  |  ${fmtV(entries[c.dataIndex].cur)}`}}
+    },
+    scales:{x:{grid:{color:'#f0f0f0'},ticks:{callback:v=>v+'%',font:{size:10}},max:100},y:{ticks:{font:{size:10}}}}
+  },{
+    color:'#fff',font:{size:9,weight:'bold'},
+    formatter:(v,ctx)=>values[ctx.dataIndex]>=5?values[ctx.dataIndex].toFixed(1)+'%':'',
+    anchor:'end',align:'left',clamp:true
+  });
+}
+
+// ─── 5. SHARE POR MARCA (PIE) ─────────────────────────
+function renderMarca() {
+  const brands = getBrands();
+  const grand  = getGrand();
+  if (!grand.cur) return;
+  const top13 = brands.slice(0,13);
+  const othV  = grand.cur - top13.reduce((s,b)=>s+getVals(b[activeMetric]).cur,0);
+  const labels = [...top13.map(b=>b.name),'Otros'];
+  const values = [...top13.map(b=>+(getVals(b[activeMetric]).cur/grand.cur*100).toFixed(2)),+(othV/grand.cur*100).toFixed(2)];
+  const colors = [...top13.map((b,i)=>b.isTarget?TGT_CLR:BRAND_PAL[i%BRAND_PAL.length]),'#bdbdbd'];
+  document.getElementById('t5').textContent = `Share por Marca — ${PL()} · ${GROUP_DEFS[activeGroup].label}`;
+  mkChart('marca','doughnut',{labels,datasets:[{data:values,backgroundColor:colors,hoverOffset:6,borderWidth:2,borderColor:'#fff'}]},{
+    plugins:{
+      legend:{position:'right',labels:{font:{size:10},boxWidth:10,padding:4}},
+      tooltip:{callbacks:{label:c=>{
+        const pct = c.parsed.toFixed(2)+'%';
+        const idx = c.dataIndex;
+        const val = idx < top13.length ? fmtV(getVals(top13[idx][activeMetric]).cur) : '';
+        return `${c.label}: ${pct}${val?' | '+val:''}`;
+      }}}
+    }
+  },{
+    color:'#fff',font:{size:8.5,weight:'bold'},
+    formatter:(v,ctx)=>{
+      const pct = ctx.chart.data.datasets[0].data[ctx.dataIndex];
+      return pct>=3?pct.toFixed(1)+'%':'';
+    },
+    anchor:'center',align:'center'
+  });
+}
+
+// ─── 6. CANAL × MARCA (STACKED) ───────────────────────
+function renderStacked() {
+  const d = gd();
+  const topBrands = [...d.brands].sort((a,b)=>getVals(b[activeMetric]).cur - getVals(a[activeMetric]).cur).slice(0,12);
+  const canalOrder = Object.keys(CANAL_COLORS).filter(cn=>d.byCanal[cn]);
+
+  // X = canales · stacks = marcas
+  let ti=0; const tc=['#e65100','#c62828','#ad1457','#6a1b9a'];
+  const datasets = topBrands.map((brand, i) => {
+    const isT  = brand.isTarget;
+    const color = isT ? tc[ti++%tc.length] : BRAND_PAL[i%BRAND_PAL.length];
+    const data  = canalOrder.map(cn => {
+      const b = (d.byCanal[cn]||[]).find(b=>b.name===brand.name);
+      return b ? Math.round(getVals(b[activeMetric]).cur) : 0;
+    });
+    return {label:brand.name, data, backgroundColor:color, stack:'s', borderWidth:0.5, borderColor:'#fff'};
+  }).filter(ds=>ds.data.some(v=>v>0));
+
+  document.getElementById('t6').textContent = `Share por Canal × Marca — ${PL()} · ${GROUP_DEFS[activeGroup].label}`;
+  mkChart('stacked','bar',{labels:canalOrder,datasets},{
+    plugins:{
+      legend:{position:'top',labels:{font:{size:9},boxWidth:10,padding:6}},
+      tooltip:{mode:'index',intersect:false,callbacks:{
+        label:c=>c.parsed.y>0?`${c.dataset.label}: ${fmtV(c.parsed.y)}`:'',
+        footer:items=>{
+          const tot=items.reduce((s,i)=>s+i.parsed.y,0);
+          return `Total canal: ${fmtV(tot)}`;
+        }
+      }}
+    },
+    scales:{
+      x:{stacked:true,ticks:{font:{size:10},maxRotation:20}},
+      y:{stacked:true,grid:{color:'#f0f0f0'},ticks:{callback:v=>fmt(v),font:{size:10}}}
+    }
+  },{
+    color:'#fff',font:{size:7.5,weight:'bold'},
+    formatter:(v)=>v>0?fmt(v):'',
+    anchor:'center',align:'center',clamp:true
+  });
+}
+
+// ─── KPI SUMMARY ──────────────────────────────────────
+const fmtBig = v => {
+  if (activeMetric==='p') {
+    if (v>=1e9) return '$'+(v/1e9).toFixed(2)+'B';
+    if (v>=1e6) return '$'+(v/1e6).toFixed(1)+'M';
+    return '$'+Math.round(v).toLocaleString('es-MX');
+  }
+  if (v>=1e6) return (v/1e6).toFixed(1)+'M';
+  if (v>=1e3) return (v/1e3).toFixed(0)+'K';
+  return Math.round(v).toLocaleString('es-MX');
+};
+const pctFmt = v => (v>=0?'+':'')+v.toFixed(1)+'%';
+
+function renderKPISummary() {
+  const grand = getGrand();
+  if (!grand || !grand.cur) { document.getElementById('kpiSummary').innerHTML=''; return; }
+
+  // ── Card 1: Tamaño Mercado ───────────────────────────
+  const growth = grand.prev>0 ? (grand.cur/grand.prev-1)*100 : 0;
+  const diff   = grand.cur - grand.prev;
+  const diffFmt = (diff>=0?'+':'-') + fmtBig(Math.abs(diff));
+  const mktCard = `
+    <div class="kpi-card ${growth>=0?'green':'red'}">
+      <div class="kpi-lbl">Tamaño Mercado · ${GROUP_DEFS[activeGroup].label} · ${PL()}</div>
+      <div class="kpi-val">${fmtBig(grand.cur)}</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:6px;flex-wrap:wrap">
+        <span style="font-size:12px;color:#64748B">${activeMetric==='p'?'Pesos MXN':'Unidades'}</span>
+        <span style="font-size:12px;color:#94A3B8">YA: ${fmtBig(grand.prev)}</span>
+        <span style="font-size:14px;font-weight:800" class="${growth>=0?'k-pos':'k-neg'}">${pctFmt(growth)}</span>
+        <span class="${growth>=0?'k-pos':'k-neg'}" style="font-size:12px">${diffFmt} vs YA</span>
+      </div>
+    </div>`;
+
+  // ── Card 2: Genomma Lab ──────────────────────────────
+  const tgtBrands = getBrands().filter(b=>b.isTarget);
+  const tgtCur    = tgtBrands.reduce((s,b)=>s+getVals(b[activeMetric]).cur,  0);
+  const tgtPrv    = tgtBrands.reduce((s,b)=>s+getVals(b[activeMetric]).prev, 0);
+  const tgtShr    = grand.cur>0  ? tgtCur/grand.cur*100   : 0;
+  const tgtShrYA  = grand.prev>0 ? tgtPrv/grand.prev*100  : 0;
+  const tgtDelta  = tgtShr - tgtShrYA;
+  const tgtGr     = tgtPrv>0 ? (tgtCur/tgtPrv-1)*100 : 0;
+  const gLabels = {
+    total:'Alliviax · Alli-Triple · Bengue · X-Ray · Fortice · Bio-Electro',
+    musculo:'Alliviax + Alli-Triple',
+    topico:'Ultra Bengue · Bengue PM · Balsamo Bengue · X-Ray',
+    articulaciones:'X-Ray · X-Ray Sist. Óseo · Fortice',
+    analgesicos:'Bio-Electro'
+  };
+  const genommaCard = `
+    <div class="kpi-card orange">
+      <div class="kpi-lbl">Genomma Lab · ${gLabels[activeGroup]} · ${PL()}</div>
+      <div class="kpi-val">${tgtShr.toFixed(1)}<span>% share</span></div>
+      <div class="kpi-mini-grid">
+        <div><div class="kpi-mini-lbl">Actual</div><div class="kpi-mini-val">${fmtBig(tgtCur)}</div></div>
+        <div><div class="kpi-mini-lbl">Año Ant.</div><div class="kpi-mini-val">${fmtBig(tgtPrv)}</div></div>
+        <div><div class="kpi-mini-lbl">Crec. vs YA</div><div class="kpi-mini-val" style="font-size:13px;font-weight:800;color:#1E293B">${pctFmt(tgtGr)}</div></div>
+        <div><div class="kpi-mini-lbl">Δ Share</div>
+          <div style="font-size:20px;font-weight:900;color:${tgtDelta>=0?'#16A34A':'#DC2626'}">${tgtDelta>=0?'+':''}${tgtDelta.toFixed(1)} pp</div>
+        </div>
+      </div>
+    </div>`;
+
+  // ── Card 3: Líder Competidor ─────────────────────────
+  const comps   = getBrands().filter(b=>!b.isTarget).sort((a,b)=>getVals(b[activeMetric]).cur - getVals(a[activeMetric]).cur);
+  const topComp = comps[0];
+  let compCard  = '<div class="kpi-card red"><div class="kpi-lbl">Sin competidores</div></div>';
+  if (topComp) {
+    const cCur    = getVals(topComp[activeMetric]).cur;
+    const cPrv    = getVals(topComp[activeMetric]).prev;
+    const cShr    = grand.cur>0  ? cCur/grand.cur*100  : 0;
+    const cShrYA  = grand.prev>0 ? cPrv/grand.prev*100 : 0;
+    const cDelta  = cShr - cShrYA;
+    const cGr     = cPrv>0 ? (cCur/cPrv-1)*100 : 0;
+    compCard = `
+      <div class="kpi-card red">
+        <div class="kpi-lbl">Líder Competidor · ${topComp.name} · ${PL()}</div>
+        <div class="kpi-val">${cShr.toFixed(1)}<span>% share</span></div>
+        <div class="kpi-mini-grid">
+          <div><div class="kpi-mini-lbl">Actual</div><div class="kpi-mini-val">${fmtBig(cCur)}</div></div>
+          <div><div class="kpi-mini-lbl">Año Ant.</div><div class="kpi-mini-val">${fmtBig(cPrv)}</div></div>
+          <div><div class="kpi-mini-lbl">Crec. vs YA</div><div class="kpi-mini-val" style="font-size:13px;font-weight:800;color:#1E293B">${pctFmt(cGr)}</div></div>
+          <div><div class="kpi-mini-lbl">Δ Share</div>
+            <div style="font-size:20px;font-weight:900;color:${cDelta>=0?'#16A34A':'#DC2626'}">${cDelta>=0?'+':''}${cDelta.toFixed(1)} pp</div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  document.getElementById('kpiSummary').innerHTML = mktCard + genommaCard + compCard;
+}
+
+// ─── RENDER ALL ───────────────────────────────────────
+function renderAll() {
+  document.querySelectorAll('.lbl-btn').forEach(btn=>{ btn.textContent='Ver etiquetas'; btn.classList.remove('on'); });
+  document.getElementById('badgePeriod').textContent = activePeriod;
+  document.getElementById('badgeMetric').textContent = activeMetric==='p'?'Pesos':'Unidades';
+  document.getElementById('badgeGroup').textContent  = GROUP_DEFS[activeGroup].label;
+  document.getElementById('badgeCanal').textContent  = activeCanal === '_all' ? 'Todos los canales' : activeCanal;
+  renderCanalFilter();
+  renderKPISummary();
+  renderEvo1();
+  renderEvo2();
+  renderCorp();
+  renderCanal();
+  renderMarca();
+  renderStacked();
+}
+
+// ─── FILTER EVENTS ────────────────────────────────────
+document.querySelectorAll('[data-group]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('[data-group]').forEach(x=>x.classList.remove('a-cat'));
+  b.classList.add('a-cat'); activeGroup=b.dataset.group; renderAll();
+}));
+document.querySelectorAll('[data-period]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('[data-period]').forEach(x=>x.classList.remove('a-period'));
+  b.classList.add('a-period'); activePeriod=b.dataset.period; renderAll();
+}));
+document.querySelectorAll('[data-metric]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('[data-metric]').forEach(x=>x.classList.remove('a-metric'));
+  b.classList.add('a-metric'); activeMetric=b.dataset.metric; renderAll();
+}));
+
+renderAll();
+</script>
+</body>
+</html>
